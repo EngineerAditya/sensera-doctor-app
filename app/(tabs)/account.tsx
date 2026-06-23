@@ -1,11 +1,11 @@
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from '../../components/Button';
 import { useAuth } from '../../lib/auth';
-import { listClinics, type Clinic } from '../../lib/api/doctor';
+import { isUnderReview, listClinics, type Clinic } from '../../lib/api/doctor';
 import type { DoctorVerificationStatus } from '../../lib/database.types';
 import { theme } from '../../lib/theme';
 
@@ -17,20 +17,23 @@ const VERIFICATION_LABELS: Record<DoctorVerificationStatus, string> = {
 };
 
 export default function Account() {
-  const { profile, email, signOut, deleteAccount } = useAuth();
+  const { profile, email, signOut, deleteAccount, refreshProfile } = useAuth();
+  const router = useRouter();
   const [clinics, setClinics] = useState<Clinic[] | null>(null);
   const [busy, setBusy] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
       let alive = true;
+      // Re-check verification status (an admin may have approved out of band).
+      void refreshProfile();
       listClinics()
         .then((cs) => alive && setClinics(cs))
         .catch(() => alive && setClinics([]));
       return () => {
         alive = false;
       };
-    }, []),
+    }, [refreshProfile]),
   );
 
   function confirmSignOut() {
@@ -78,6 +81,17 @@ export default function Account() {
 
   const status = profile?.verificationStatus ?? 'pending';
   const verified = status === 'verified';
+  const underReview = profile
+    ? isUnderReview({
+        verificationStatus: status,
+        verificationSubmittedAt: profile.verificationSubmittedAt,
+      })
+    : false;
+  // The doctor can act when they still need to submit (pending, not submitted)
+  // or were rejected. Under review / verified / suspended are terminal here.
+  const canVerify = (status === 'pending' && !underReview) || status === 'rejected';
+  const badgeLabel = underReview ? 'Verification under review' : VERIFICATION_LABELS[status];
+  const badgeIcon = verified ? 'shield-checkmark' : underReview ? 'time-outline' : 'alert-circle-outline';
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
@@ -96,7 +110,7 @@ export default function Account() {
             ]}
           >
             <Ionicons
-              name={verified ? 'shield-checkmark' : 'time-outline'}
+              name={badgeIcon}
               size={14}
               color={verified ? theme.colors.primary : theme.colors.textMuted}
             />
@@ -106,7 +120,7 @@ export default function Account() {
                 { color: verified ? theme.colors.primary : theme.colors.textMuted },
               ]}
             >
-              {VERIFICATION_LABELS[status]}
+              {badgeLabel}
             </Text>
           </View>
 
@@ -115,6 +129,19 @@ export default function Account() {
             <Row label="Mobile" value={profile?.mobile ?? '—'} />
             <Row label="Email" value={email ?? '—'} last />
           </View>
+
+          {canVerify ? (
+            <>
+              <Button
+                title={status === 'rejected' ? 'Resubmit for verification' : 'Get verified'}
+                onPress={() => router.push('/verify')}
+                style={{ marginTop: 18, height: 48 }}
+              />
+              <Text style={styles.verifyHint}>
+                Verification unlocks issuing digital prescriptions.
+              </Text>
+            </>
+          ) : null}
         </View>
 
         {/* Clinics */}
@@ -188,6 +215,7 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   badgeText: { ...theme.type.label },
+  verifyHint: { ...theme.type.caption, color: theme.colors.textSubtle, textAlign: 'center', marginTop: 10 },
   rowSet: { marginTop: 18 },
   row: {
     flexDirection: 'row',

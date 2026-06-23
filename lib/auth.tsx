@@ -94,11 +94,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // Bind Supabase's auto-refresh to AppState so backgrounded apps resume with a
-  // valid JWT instead of waiting for the next failing request.
+  // valid JWT instead of waiting for the next failing request. Also revalidate
+  // the profile on foreground so an out-of-band change (e.g. an admin running
+  // verify_doctor while the app is backgrounded) is picked up without a relaunch.
   useEffect(() => {
     function handle(state: AppStateStatus) {
       if (state === 'active') {
         supabase.auth.startAutoRefresh();
+        void refreshProfile();
       } else {
         supabase.auth.stopAutoRefresh();
       }
@@ -106,7 +109,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     handle(AppState.currentState);
     const sub = AppState.addEventListener('change', handle);
     return () => sub.remove();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
 
   // Restore session + listen for auth changes.
   useEffect(() => {

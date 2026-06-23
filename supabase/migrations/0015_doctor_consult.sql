@@ -197,11 +197,16 @@ language plpgsql security definer set search_path = public as $$
 declare uid uuid := auth.uid(); v_until timestamptz;
 begin
   if uid is null then raise exception 'Not authenticated'; end if;
+  -- Only a still-LIVE window may be extended; a lapsed window must be re-initiated
+  -- with a fresh OTP rather than silently revived (status never auto-flips to
+  -- 'expired', so the time check is load-bearing here).
   update public.consult_sessions
      set valid_until = now() + make_interval(mins => greatest(5, least(p_minutes, 120)))
-   where id = p_session_id and status = 'active' and (patient_id = uid or doctor_id = uid)
+   where id = p_session_id and status = 'active'
+     and valid_until is not null and now() < valid_until
+     and (patient_id = uid or doctor_id = uid)
   returning valid_until into v_until;
-  if v_until is null then raise exception 'Session not found or not active'; end if;
+  if v_until is null then raise exception 'Session not found or no longer active'; end if;
   return v_until;
 end; $$;
 revoke all on function public.extend_consult_session(uuid, int) from public;

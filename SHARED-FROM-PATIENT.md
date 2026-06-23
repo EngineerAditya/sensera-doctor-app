@@ -76,3 +76,35 @@ search routed through the patient-scoped `match_patient_chunks` RPC (never
 `lib/api/consult.ts` (create/revoke/view), `app/share-records.tsx` (the "Share my
 records" screen), a nav row in `app/profile.tsx`, and consult types in
 `lib/database.types.ts`. Nothing existing was altered; patient app typechecks clean.
+
+## Phase 2 additions (prescriptions)
+
+**Doctor-only new:** `supabase/migrations/0016_doctor_verification.sql`
+(submit_doctor_verification / verify_doctor RPCs + pin-trigger v2),
+`supabase/migrations/0017_doctor_prescriptions.sql` (immutable `prescriptions` +
+`prescription_items`, `issue_prescription` RPC), `lib/api/prescriptions.ts`,
+`lib/rx-format.ts`, `lib/rx-pdf.ts` (expo-print, no new native dep — uses
+`Print.printAsync`), `app/verify.tsx`, `app/patient/prescribe.tsx`,
+`app/prescription/[id].tsx`, rewritten `app/(tabs)/prescriptions.tsx`,
+verification additions to `lib/api/doctor.ts` + `app/(tabs)/account.tsx`, and the
+prescriptions/items tables + verification columns + 3 RPCs in `lib/database.types.ts`.
+
+Design decisions (locked): standalone immutable Rx (NOT written into patient meds);
+items mirror the `medications` schema 1:1 so the patient can opt-in copy them;
+typed attestation + sha256 `content_hash` (no drawn signature); issuance gated on
+a **verified** doctor + a **live** session + a registration number. Reads of an
+issued Rx are NOT session-gated (permanent record both parties own).
+
+**⚠️ Patient-app work still TODO (in `/home/aditya/personal-dev/sensera`):**
+
+1. **Mirror the schema** — add `prescriptions` + `prescription_items` (+ the
+   verification columns / new RPCs if shared) to the patient repo's
+   `lib/database.types.ts`. They're additive in the shared DB; migrations 0016/0017
+   run once in the shared project.
+2. **Read + render** — a patient-side prescriptions list (RLS already exposes rows
+   where `patient_id = auth.uid()`) + a detail screen, reusing an equivalent of
+   `lib/rx-format.ts` + `lib/rx-pdf.ts` to regenerate the PDF on the patient side.
+3. **"Add to my meds" opt-in** — because `prescription_items` columns mirror
+   `medications` (form/schedule_type/times[]/dosage/duration), a patient action can
+   copy a line straight into `medications` (their editable copy → reminders +
+   adherence). The immutable Rx is never mutated.

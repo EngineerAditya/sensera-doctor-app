@@ -19,8 +19,9 @@ with the patient's **time-boxed, revocable consent**, reviews documents / vitals
   `getSession` and `onAuthStateChange(SIGNED_IN)` paths).
 - Onboarding: doctor identity (name, specialty, registration/license, mobile) +
   **multi-clinic** registration with a default.
-- Tabs: Patients (Phase 1 entry point), Prescriptions (Phase 2), Account
-  (profile, clinics, verification status, sign out, delete).
+- Tabs: Patients (Phase 1 entry point), Prescriptions (issued Rx list → detail →
+  PDF), Account (profile, clinics, verification status + "Get verified", sign out,
+  delete).
 - Migration `0014_doctor_identity.sql` — `doctor_profiles` + `doctor_clinics`
   (RLS own-row; `verification_status` pinned by trigger; single-default clinic).
 
@@ -29,9 +30,13 @@ with the patient's **time-boxed, revocable consent**, reviews documents / vitals
 - **Phase 1 — consented PHR read.** Patient-initiated OTP session → `has_doctor_access`
   gate + `*_select_doctor` policies → read meds/vitals/documents via `ownerId`
   readers + `get_consult_profile` + a patient-scoped `match_patient_chunks`
-  (vector(1024)) RPC for semantic search + per-doc summaries. (migrations 0015–0016)
-- **Phase 2 — prescriptions.** Auto-filled form → `expo-print` PDF → immutable
-  `prescriptions` table (append-only) → visible in the patient app. (migration 0017)
+  (vector(1024)) RPC for semantic search + per-doc summaries. (migration 0015)
+- **Phase 2 — prescriptions.** ✅ Built. In-app doctor **verification** (submit →
+  admin `verify_doctor`) gates issuance (migration 0016). A verified doctor, during
+  an active session, writes an auto-filled Rx (lines mirror the `medications`
+  schema) → immutable, append-only `prescriptions` + `prescription_items`
+  (migration 0017) → `expo-print` PDF, regenerated on demand from the frozen row →
+  readable by the patient (patient-repo work pending; see `SHARED-FROM-PATIENT.md`).
 
 See `../sensera/docs/doctor-app-handoff.md` for the full design.
 
@@ -43,8 +48,10 @@ See `../sensera/docs/doctor-app-handoff.md` for the full design.
    `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`.
 3. `eas init` (creates the doctor app's own EAS project id) and create its own
    Android OAuth client (package `com.sensera.doctor` + EAS keystore SHA-1).
-4. Apply `supabase/migrations/0014_doctor_identity.sql` in the **shared** Supabase
-   project's SQL Editor (patient migrations 0001–0013 are untouched).
+4. Apply `supabase/migrations/0014`–`0017` in order in the **shared** Supabase
+   project's SQL Editor (patient migrations 0001–0013 are untouched). To verify a
+   doctor (admin), run as the **service role**:
+   `select verify_doctor('<doctor-uuid>', true);` (or `false, '<reason>'` to reject).
 5. `npm run android` (a dev build is required — native Google Sign-In can't run
    in Expo Go).
 

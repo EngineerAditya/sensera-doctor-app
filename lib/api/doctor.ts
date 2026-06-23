@@ -28,6 +28,10 @@ export type DoctorProfilePayload = {
 
 export type DoctorProfile = DoctorProfilePayload & {
   verificationStatus: DoctorVerificationStatus;
+  /** Set when the doctor has submitted for review. status 'pending' + this set == "under review". */
+  verificationSubmittedAt: string | null;
+  /** Admin's reason when verificationStatus === 'rejected'. */
+  rejectionReason: string | null;
 };
 
 export type ClinicInput = {
@@ -46,7 +50,7 @@ export type Clinic = {
 };
 
 const DOCTOR_COLUMNS =
-  'full_name, specialty, registration_number, council, mobile, verification_status';
+  'full_name, specialty, registration_number, council, mobile, verification_status, verification_submitted_at, verification_rejection_reason';
 
 type DoctorRow = {
   full_name: string;
@@ -55,6 +59,8 @@ type DoctorRow = {
   council: string | null;
   mobile: string | null;
   verification_status: DoctorVerificationStatus;
+  verification_submitted_at: string | null;
+  verification_rejection_reason: string | null;
 };
 
 function rowToProfile(data: DoctorRow): DoctorProfile {
@@ -65,6 +71,8 @@ function rowToProfile(data: DoctorRow): DoctorProfile {
     council: data.council ?? undefined,
     mobile: data.mobile ?? undefined,
     verificationStatus: data.verification_status,
+    verificationSubmittedAt: data.verification_submitted_at,
+    rejectionReason: data.verification_rejection_reason,
   };
 }
 
@@ -117,6 +125,31 @@ export async function upsertDoctorProfile(
     updated_at: new Date().toISOString(),
   });
   if (error) throw error;
+}
+
+/**
+ * Submit the doctor's identity for admin verification (pending/rejected →
+ * "under review"). A registration number is required server-side. Optionally
+ * fills in a missing registration number / council at submit time. The status
+ * itself is flipped to 'verified'/'rejected' later by an admin (verify_doctor).
+ */
+export async function submitVerification(input?: {
+  registrationNumber?: string;
+  council?: string;
+}): Promise<void> {
+  const { error } = await supabase.rpc('submit_doctor_verification', {
+    p_registration_number: input?.registrationNumber?.trim() || null,
+    p_council: input?.council?.trim() || null,
+  });
+  if (error) throw new Error(error.message);
+}
+
+/** True when a verification submission is awaiting admin review. */
+export function isUnderReview(p: {
+  verificationStatus: DoctorVerificationStatus;
+  verificationSubmittedAt: string | null;
+}): boolean {
+  return p.verificationStatus === 'pending' && !!p.verificationSubmittedAt;
 }
 
 /** List the current doctor's clinics, default first. */

@@ -76,6 +76,15 @@ export type Database = {
           mobile: string | null;
           verification_status: DoctorVerificationStatus;
           verified_at: string | null;
+          // 0016: stamped by submit_doctor_verification(); non-null + status
+          // 'pending' == "submitted, under review".
+          verification_submitted_at: string | null;
+          verification_rejection_reason: string | null;
+          // 0016: identity frozen at approve time by verify_doctor(); the source
+          // of truth issue_prescription() stamps onto a prescription.
+          verified_registration_number: string | null;
+          verified_full_name: string | null;
+          verified_council: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -88,12 +97,18 @@ export type Database = {
           mobile?: string | null;
           verification_status?: DoctorVerificationStatus;
           verified_at?: string | null;
+          verification_submitted_at?: string | null;
+          verification_rejection_reason?: string | null;
+          verified_registration_number?: string | null;
+          verified_full_name?: string | null;
+          verified_council?: string | null;
           created_at?: string;
           updated_at?: string;
         };
         Update: {
-          // verification_status is intentionally NOT updatable by the client —
-          // a trigger pins it; only verify_doctor() / service role flips it.
+          // verification_* columns are intentionally NOT updatable by the client —
+          // a trigger pins them; only submit_doctor_verification() / verify_doctor()
+          // (service role) flip them.
           full_name?: string;
           specialty?: string | null;
           registration_number?: string | null;
@@ -180,6 +195,61 @@ export type Database = {
         Update: {
           status?: ConsultSessionStatus;
         };
+        Relationships: [];
+      };
+
+      // ─── Prescriptions (0017) ───────────────────────────────────────────
+      // Immutable / append-only. Clients SELECT only (patient OR issuing
+      // doctor); the sole writer is issue_prescription(). No Update type —
+      // a trigger blocks all updates.
+      prescriptions: {
+        Row: {
+          id: string;
+          consult_session_id: string | null;
+          patient_id: string;
+          doctor_id: string | null;
+          clinic_id: string | null;
+          doctor_name: string;
+          doctor_registration_number: string | null;
+          doctor_council: string | null;
+          doctor_specialty: string | null;
+          clinic_name: string | null;
+          clinic_address: string | null;
+          clinic_phone: string | null;
+          patient_name: string | null;
+          patient_dob: string | null;
+          patient_gender: Gender | null;
+          diagnosis: string | null;
+          advice: string | null;
+          follow_up_on: string | null;
+          content_hash: string;
+          issued_at: string;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      prescription_items: {
+        Row: {
+          id: string;
+          prescription_id: string;
+          position: number;
+          name: string;
+          dosage_amount: number | null;
+          dosage_unit: string | null;
+          form: MedicationForm;
+          schedule_type: ScheduleType;
+          times: string[];
+          days_of_week: number[];
+          interval_hours: number | null;
+          window_start: string | null;
+          window_end: string | null;
+          duration_days: number | null;
+          instructions: string | null;
+        };
+        Insert: never;
+        Update: never;
         Relationships: [];
       };
 
@@ -614,6 +684,25 @@ export type Database = {
           doc_label: string | null;
           doc_created_at: string;
         }[];
+      };
+      submit_doctor_verification: {
+        Args: { p_registration_number?: string | null; p_council?: string | null };
+        Returns: undefined;
+      };
+      // service-role only; here for completeness.
+      verify_doctor: {
+        Args: { p_doctor_id: string; p_approve?: boolean; p_reason?: string | null };
+        Returns: undefined;
+      };
+      issue_prescription: {
+        Args: {
+          p_session_id: string;
+          p_items: Json;
+          p_diagnosis?: string | null;
+          p_advice?: string | null;
+          p_follow_up_on?: string | null;
+        };
+        Returns: { prescription_id: string; issued_at: string }[];
       };
     };
     Enums: {

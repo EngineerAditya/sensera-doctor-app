@@ -314,6 +314,15 @@ export default function PatientRecord() {
         )}
       </ScrollView>
 
+      <View style={styles.prescribeBar}>
+        <Button
+          title="Write prescription"
+          onPress={() =>
+            router.push({ pathname: '/patient/prescribe', params: { sessionId: session.id } })
+          }
+        />
+      </View>
+
       <DocumentSheet doc={selectedDoc} onClose={() => setSelectedDoc(null)} />
     </SafeAreaView>
   );
@@ -610,7 +619,15 @@ const styles = StyleSheet.create({
   endBtn: { backgroundColor: theme.colors.dangerLight },
   liveBtnText: { ...theme.type.label, color: theme.colors.primary },
 
-  scroll: { paddingHorizontal: 20, paddingBottom: 48 },
+  scroll: { paddingHorizontal: 20, paddingBottom: 32 },
+  prescribeBar: {
+    paddingHorizontal: 24,
+    paddingTop: 12,
+    paddingBottom: 24,
+    backgroundColor: theme.colors.background,
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.border,
+  },
   name: { ...theme.type.display, color: theme.colors.text, marginTop: 8 },
   meta: { ...theme.type.body, color: theme.colors.textMuted, marginTop: 2 },
   allergyCard: {
