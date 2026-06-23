@@ -1,0 +1,32 @@
+node_modules/
+.expo/
+.expo-shared/
+dist/
+web-build/
+*.log
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# macOS
+.DS_Store
+
+# Native build artifacts
+android/
+ios/
+
+expo-env.d.ts
+
+# Service accounts
+google-play-service-account.json
+# NOTE: the Android keystore is intentionally NOT ignored here — with
+# credentialsSource:local, EAS needs credentials/*.jks + credentials.json in the
+# uploaded build archive to sign the app. (.easignore overrides .gitignore.)
+# Apple certificates
+*.p8
+*.pem
+*.mobileprovision
+
+# Build outputs
+build-*.apk
+build-*.aab

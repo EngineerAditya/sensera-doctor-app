@@ -1,0 +1,42 @@
+node_modules/
+.expo/
+.expo-shared/
+dist/
+web-build/
+*.log
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# macOS
+.DS_Store
+
+# Native build artifacts
+android/
+ios/
+
+# Env / local
+.env
+.env.*
+!.env.example
+
+expo-env.d.ts
+
+# Service accounts
+google-play-service-account.json
+# Android Keystores + local EAS signing credentials.
+# NEVER commit these. BACK THEM UP SECURELY — losing the keystore after the app
+# is published to Play means you can no longer ship updates.
+*.jks
+*.keystore
+credentials.json
+credentials/
+# Apple certificates
+*.p8
+*.pem
+*.mobileprovision
+
+# EAS local build outputs
+build-*.apk
+build-*.aab
+build_out/
